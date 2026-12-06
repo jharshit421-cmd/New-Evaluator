@@ -3,45 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDF Copy Evaluator (Red Ink Only)</title>
+  <title>PDF Copy Evaluator</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     :root {
-      --toolbar-bg: #2a2a2e;
-      --toolbar-border: #18181b;
-      --btn-hover: #3f3f46;
-      --btn-active: #52525b;
-      --viewer-bg: #525659;
+      /* Warm Beige & Linen Palette */
+      --toolbar-bg: #f6f1e7;
+      --toolbar-border: #d8cfc0;
+      --surface-tint: #ebe3d5;
+      --btn-hover: #e7decb;
+      --btn-active: #dcd0bc;
+      --viewer-bg: #e5ddd0;
+      --text-primary: #2d2620;
+      --text-muted: #6e6256;
       --red-ink: #dc2626;
+      --red-soft: #fef2f2;
     }
 
     * {
       box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     body {
       margin: 0;
       background: var(--viewer-bg);
-      color: #f4f4f5;
+      color: var(--text-primary);
       display: flex;
       flex-direction: column;
       height: 100vh;
       overflow: hidden;
     }
 
-    /* PDF.js Style Top Toolbar */
+    /* Warm Beige Top Toolbar */
     .pdfjs-toolbar {
-      min-height: 44px;
+      min-height: 48px;
       background: var(--toolbar-bg);
       border-bottom: 1px solid var(--toolbar-border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 12px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      padding: 5px 14px;
+      box-shadow: 0 2px 8px rgba(45, 38, 32, 0.08);
       z-index: 20;
       gap: 6px;
     }
@@ -50,47 +55,58 @@
       display: flex;
       align-items: center;
       gap: 4px;
+      flex-wrap: wrap;
     }
 
     .divider {
       width: 1px;
       height: 22px;
-      background: #4b4b52;
+      background: var(--toolbar-border);
       margin: 0 4px;
     }
 
     .t-btn {
       background: transparent;
       border: 1px solid transparent;
-      color: #e4e4e7;
-      height: 30px;
-      padding: 0 8px;
-      border-radius: 4px;
+      color: var(--text-primary);
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 6px;
       cursor: pointer;
       font-size: 13px;
       font-weight: 500;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
     }
 
-    .t-btn:hover { background: var(--btn-hover); }
+    .t-btn:hover {
+      background: var(--btn-hover);
+    }
+
     .t-btn.active {
       background: var(--btn-active);
-      border-color: #71717a;
-      color: #ffffff;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+      border-color: #bfb29d;
+      color: #1c1713;
+      font-weight: 600;
+      box-shadow: inset 0 1px 2px rgba(45, 38, 32, 0.12);
     }
 
     .t-select, .t-size-input {
-      background: #18181b;
-      color: #f4f4f5;
-      border: 1px solid #4b4b52;
-      border-radius: 4px;
-      height: 28px;
+      background: #fdfbf7;
+      color: var(--text-primary);
+      border: 1px solid #c9beac;
+      border-radius: 6px;
+      height: 30px;
       padding: 0 6px;
-      font-size: 12px;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .t-select:focus, .t-size-input:focus {
+      border-color: #9c8d78;
     }
 
     .t-size-input {
@@ -99,19 +115,73 @@
       font-weight: 600;
     }
 
+    .red-badge-indicator {
+      background: var(--red-soft);
+      border: 1px solid #fecaca;
+      color: var(--red-ink);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
     .red-dot {
-      width: 10px;
-      height: 10px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: var(--red-ink);
       display: inline-block;
-      border: 1px solid #fca5a5;
+    }
+
+    .score-pill {
+      background: #fdfbf7;
+      border: 1px solid #d6c8b4;
+      color: var(--text-primary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .score-pill span {
+      color: var(--red-ink);
+      font-size: 13.5px;
+    }
+
+    .score-pill input {
+      width: 42px;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid #b8a994;
+      color: var(--text-primary);
+      font-weight: 700;
+      text-align: center;
+      font-size: 12.5px;
+      outline: none;
     }
 
     .page-indicator {
-      font-size: 13px;
-      color: #d4d4d8;
-      padding: 0 5px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+      padding: 0 4px;
+    }
+
+    .btn-download {
+      background: var(--red-ink);
+      color: #ffffff;
+      border: 1px solid #b91c1c;
+      font-weight: 600;
+    }
+
+    .btn-download:hover {
+      background: #b91c1c;
     }
 
     /* Main Scrollable Canvas Area */
@@ -119,55 +189,18 @@
       flex: 1;
       overflow-y: auto;
       overflow-x: auto;
-      padding: 20px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 24px;
-    }
-
-    .page-block {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Per-Page Floating Controls Bar */
-    .page-controls {
-      align-self: flex-end;
-      background: rgba(39, 39, 42, 0.9);
-      border: 1px solid #3f3f46;
-      border-radius: 6px;
-      padding: 2px 8px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: #d4d4d8;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-    }
-
-    .page-rot-btn {
-      background: transparent;
-      border: 1px solid transparent;
-      color: #f4f4f5;
-      border-radius: 4px;
-      padding: 2px 6px;
-      cursor: pointer;
-      font-size: 13px;
-      line-height: 1.2;
-    }
-
-    .page-rot-btn:hover {
-      background: #52525b;
-      border-color: #71717a;
+      gap: 20px;
     }
 
     .page-wrapper {
       position: relative;
       background: #ffffff;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      border-radius: 2px;
+      box-shadow: 0 6px 20px rgba(45, 38, 32, 0.16);
       user-select: none;
     }
 
@@ -186,7 +219,7 @@
 
     .annotation-layer { pointer-events: none; }
 
-    /* Red-Only Stamps */
+    /* Plain Red Right (✓) & Wrong (✗) Marks — No Boxes or Circles */
     .red-tick, .red-cross {
       position: absolute;
       transform: translate(-50%, -50%);
@@ -197,7 +230,6 @@
       pointer-events: none;
     }
 
-    /* Enable clicking stamps when Eraser is active */
     .cursor-eraser .red-tick,
     .cursor-eraser .red-cross {
       pointer-events: auto;
@@ -207,7 +239,7 @@
     }
     .cursor-eraser .red-tick:hover,
     .cursor-eraser .red-cross:hover {
-      background: rgba(220, 38, 38, 0.2);
+      background: rgba(220, 38, 38, 0.16);
     }
 
     /* Editable & Movable Red Text Container */
@@ -215,35 +247,58 @@
       position: absolute;
       transform: translate(-6px, -50%);
       display: inline-flex;
-      align-items: flex-start;
+      align-items: center;
       pointer-events: auto;
       border: 1px dashed transparent;
-      border-radius: 3px;
+      border-radius: 4px;
     }
 
     .red-text-wrapper:hover,
     .red-text-wrapper.selected {
-      border-color: rgba(220, 38, 38, 0.6);
-      background: rgba(254, 226, 226, 0.15);
+      border-color: rgba(220, 38, 38, 0.55);
+      background: rgba(254, 226, 226, 0.18);
     }
 
     .cursor-eraser .red-text-wrapper:hover {
-      background: rgba(220, 38, 38, 0.25);
+      background: rgba(220, 38, 38, 0.22);
       border-color: #dc2626;
       cursor: not-allowed;
     }
 
     .drag-handle {
       cursor: move;
-      color: rgba(220, 38, 38, 0.7);
+      color: rgba(220, 38, 38, 0.75);
       font-size: 12px;
       padding: 2px 3px;
       opacity: 0;
       user-select: none;
     }
 
+    .sum-toggle-btn {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      margin-left: 4px;
+      border-radius: 4px;
+      border: 1px solid #dc2626;
+      cursor: pointer;
+      opacity: 0;
+      user-select: none;
+      background: #ffffff;
+      color: #dc2626;
+      transition: all 0.12s;
+    }
+
+    .sum-toggle-btn.included {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
     .red-text-wrapper:hover .drag-handle,
-    .red-text-wrapper.selected .drag-handle {
+    .red-text-wrapper.selected .drag-handle,
+    .red-text-wrapper:hover .sum-toggle-btn,
+    .red-text-wrapper.selected .sum-toggle-btn,
+    .sum-toggle-btn.included {
       opacity: 1;
     }
 
@@ -258,47 +313,69 @@
       white-space: pre-wrap;
     }
 
+    /* Empty State Card in Warm Beige */
     .empty-state {
-      margin-top: 22vh;
+      margin-top: 16vh;
+      background: var(--toolbar-bg);
+      border: 1px solid var(--toolbar-border);
+      border-radius: 12px;
+      padding: 32px 40px;
+      max-width: 640px;
       text-align: center;
-      color: #e4e4e7;
+      box-shadow: 0 8px 24px rgba(45, 38, 32, 0.08);
+    }
+
+    .empty-state h3 {
+      margin: 0 0 10px;
+      color: var(--text-primary);
+      font-size: 18px;
+    }
+
+    .empty-state p {
+      margin: 6px 0;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
 
-  <!-- PDF.js-Style Top Bar -->
+  <!-- Top Toolbar -->
   <header class="pdfjs-toolbar">
-    <!-- Left: File Open & Page Count -->
+    <!-- Left: File Open & Grand Total -->
     <div class="toolbar-group">
-      <label class="t-btn" title="Open Student PDF">
-        📂 Open File
+      <label class="t-btn" style="background:#ebe3d5; border-color:#cfc4b2;" title="Open Student PDF">
+        📂 Open PDF
         <input type="file" id="pdf-upload" accept="application/pdf" hidden />
       </label>
-      <div class="divider"></div>
-      <span class="page-indicator" id="page-info">Pages: 0</span>
+      <span class="page-indicator" id="page-info">0p</span>
+      <div class="score-pill" title="Grand Total of all Subpart Marks marked with +Sum">
+        Grand Total: <span id="obtained-score">0</span> /
+        <input type="number" id="max-marks-input" value="70" min="1" title="Maximum Marks (e.g. 70 or 100)" />
+      </div>
     </div>
 
     <!-- Center: Red-Only Evaluation Tools -->
     <div class="toolbar-group">
-      <span class="t-btn" style="cursor:default;" title="Strictly Red Ink Only">
-        <span class="red-dot"></span> Red Only
+      <span class="red-badge-indicator" title="Strictly Red Ink Only">
+        <span class="red-dot"></span> Red Ink Only
       </span>
       <div class="divider"></div>
 
-      <button id="tool-tick" class="t-btn active" onclick="setTool('tick')" title="Red Tick (1)">
-        <span style="color:#ef4444; font-weight:900;">✓</span> Right (1)
+      <button id="tool-tick" class="t-btn active" onclick="setTool('tick')" title="Plain Red Tick (Shortcut: 1)">
+        <span style="color:#dc2626; font-weight:900; font-size:15px;">✓</span> Right (1)
       </button>
 
-      <button id="tool-cross" class="t-btn" onclick="setTool('cross')" title="Red Cross (2)">
-        <span style="color:#ef4444; font-weight:900;">✗</span> Wrong (2)
+      <button id="tool-cross" class="t-btn" onclick="setTool('cross')" title="Plain Red Cross (Shortcut: 2)">
+        <span style="color:#dc2626; font-weight:900; font-size:15px;">✗</span> Wrong (2)
       </button>
 
-      <button id="tool-text" class="t-btn" onclick="setTool('text')" title="Add or Edit Red Text / Marks (3)">
-        <span style="color:#ef4444; font-weight:900;">T</span> Text (3)
+      <button id="tool-text" class="t-btn" onclick="setTool('text')" title="Write Subpart Marks or Comments in Red Ink (Shortcut: 3)">
+        <span style="color:#dc2626; font-weight:900;">T</span> Text / Subpart Total (3)
       </button>
 
-      <!-- MS Word-style Font Size Input & Stepper -->
+      <!-- Font Size Input & Stepper -->
       <button class="t-btn" onclick="adjustFontSize(-1)" title="Decrease Font Size">−</button>
       <input
         type="number"
@@ -319,36 +396,35 @@
 
       <div class="divider"></div>
 
-      <!-- Freehand Draw Tool + Pen Thickness -->
-      <button id="tool-pen" class="t-btn" onclick="setTool('pen')" title="Freehand Red Draw (4)">
+      <!-- Freehand Draw & Eraser -->
+      <button id="tool-pen" class="t-btn" onclick="setTool('pen')" title="Freehand Red Pen (Shortcut: 4)">
         ✎ Draw (4)
       </button>
-      <select id="pen-width-select" class="t-select" title="Red Pen Thickness">
+      <select id="pen-width-select" class="t-select" title="Pen Thickness">
         <option value="1.5">Thin</option>
         <option value="2.5" selected>Medium</option>
         <option value="4">Thick</option>
       </select>
 
-      <!-- Eraser Tool -->
-      <button id="tool-eraser" class="t-btn" onclick="setTool('eraser')" title="Click stamps/text or drag over strokes to erase (5)">
+      <button id="tool-eraser" class="t-btn" onclick="setTool('eraser')" title="Click stamps/text or drag over strokes to erase (Shortcut: 5)">
         ⌫ Eraser (5)
       </button>
 
       <div class="divider"></div>
-      <button class="t-btn" onclick="undoLast()" title="Undo (Ctrl+Z)">↩ Undo</button>
-      <button class="t-btn" onclick="redoLast()" title="Redo (Ctrl+Y)">↪ Redo</button>
+      <button class="t-btn" onclick="undoLast()" title="Undo (Ctrl+Z)">↩</button>
+      <button class="t-btn" onclick="redoLast()" title="Redo (Ctrl+Y)">↪</button>
     </div>
 
     <!-- Right: Zoom, Print & Download -->
     <div class="toolbar-group">
       <button class="t-btn" onclick="changeZoom(-0.2)" title="Zoom Out">−</button>
-      <span class="page-indicator" id="zoom-level">130%</span>
+      <span class="page-indicator" id="zoom-level">125%</span>
       <button class="t-btn" onclick="changeZoom(0.2)" title="Zoom In">+</button>
       <div class="divider"></div>
-      <button class="t-btn" onclick="printGradedPDF()" title="Print Evaluated Copy (Ctrl+P)">
+      <button class="t-btn" onclick="printGradedPDF()" title="Print Evaluated PDF (Ctrl+P)">
         🖨 Print
       </button>
-      <button class="t-btn" style="background:#dc2626; color:#fff; font-weight:600;" onclick="downloadGradedPDF()" title="Download Evaluated PDF">
+      <button class="t-btn btn-download" onclick="downloadGradedPDF()" title="Download Evaluated PDF">
         ⬇ Download
       </button>
     </div>
@@ -357,8 +433,9 @@
   <!-- Main PDF Viewer Area -->
   <main id="viewer-container">
     <div class="empty-state">
-      <h3>Click "Open File" in the top-left toolbar to load an answer sheet</h3>
-      <p>✓ Right (1) • ✗ Wrong (2) • T Text with Size & Bold (3) • ✎ Draw (4) • ⌫ Eraser (5) • ↺/↻ Rotate Any Page</p>
+      <h3>Open a Student Answer Sheet PDF to Begin Evaluation</h3>
+      <p><strong>Plain Red Marks:</strong> ✓ Right (1) • ✗ Wrong (2) • ✎ Freehand Pen (4) • ⌫ Eraser (5)</p>
+      <p><strong>Subpart Totals:</strong> Click <strong>T Text (3)</strong> to write each subpart's total inside the answer (e.g., <code>2a = 4</code> or <code>3.5</code>) and click <strong>+Sum</strong> next to it to add it to the Grand Total automatically.</p>
     </div>
   </main>
 
@@ -367,7 +444,7 @@
       'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     let currentTool = 'tick'; // 'tick' | 'cross' | 'text' | 'pen' | 'eraser'
-    let currentScale = 1.3;
+    let currentScale = 1.25;
     let currentFontSize = 16;
     let currentBold = true;
     let selectedTextId = null;
@@ -375,14 +452,37 @@
     let originalFileName = 'evaluated_copy.pdf';
 
     let items = [];
-    let pageRotations = {}; // { [pageIndex]: additionalRotationDegrees (0, 90, 180, 270) }
     let undoStack = [];
     let redoStack = [];
 
     function saveHistory() {
-      undoStack.push(JSON.stringify({ items, pageRotations }));
+      undoStack.push(JSON.stringify(items));
       if (undoStack.length > 60) undoStack.shift();
       redoStack = [];
+    }
+
+    // Extract numeric subpart total from text (e.g. "2a = 4" -> 4, "3.5 Marks" -> 3.5, "1.5" -> 1.5)
+    function extractMarksFromText(text) {
+      if (!text) return 0;
+      const cleaned = text.trim();
+      // If written like "2a = 4" or "Q1: 7.5", take the number after '=' or ':'
+      const eqMatch = cleaned.match(/[=:]\s*([+-]?\d+(?:\.\d+)?)/);
+      if (eqMatch) return parseFloat(eqMatch[1]) || 0;
+      // Otherwise if standalone number or "4 Marks" / "1.5 M"
+      const numMatch = cleaned.match(/^([+-]?\d+(?:\.\d+)?)(?:\s*(?:marks?|m))?$/i);
+      if (numMatch) return parseFloat(numMatch[1]) || 0;
+      // Fallback: last number in the string
+      const allNums = cleaned.match(/([+-]?\d+(?:\.\d+)?)/g);
+      return allNums ? (parseFloat(allNums[allNums.length - 1]) || 0) : 0;
+    }
+
+    function updateGrandTotal() {
+      const total = items
+        .filter(i => i.type === 'text' && i.includeInSum)
+        .reduce((sum, i) => sum + extractMarksFromText(i.text), 0);
+      const rounded = Math.round(total * 100) / 100;
+      document.getElementById('obtained-score').textContent = rounded;
+      return rounded;
     }
 
     function setTool(tool) {
@@ -410,9 +510,7 @@
           saveHistory();
           targetItem.fontSize = size;
           const domBox = document.querySelector(`[data-item-id="${selectedTextId}"] .red-text-box`);
-          if (domBox) {
-            domBox.style.fontSize = (size * currentScale) + 'px';
-          }
+          if (domBox) domBox.style.fontSize = (size * currentScale) + 'px';
         }
       }
     }
@@ -431,60 +529,26 @@
           saveHistory();
           targetItem.bold = currentBold;
           const domBox = document.querySelector(`[data-item-id="${selectedTextId}"] .red-text-box`);
-          if (domBox) {
-            domBox.style.fontWeight = currentBold ? '700' : '400';
-          }
+          if (domBox) domBox.style.fontWeight = currentBold ? '700' : '400';
         }
       }
     }
 
-    // Rotate a single page by +90 or -90 degrees and transform existing annotations on that page
-    function rotatePage(pageIndex, deltaDeg) {
-      saveHistory();
-      const prevRot = pageRotations[pageIndex] || 0;
-      pageRotations[pageIndex] = (prevRot + deltaDeg + 360) % 360;
-
-      const transformPoint = (pt) => {
-        if (deltaDeg === 90) {
-          return { xRatio: 1 - pt.yRatio, yRatio: pt.xRatio };
-        } else {
-          return { xRatio: pt.yRatio, yRatio: 1 - pt.xRatio };
-        }
-      };
-
-      items.forEach(item => {
-        if (item.pageIndex !== pageIndex) return;
-        if (item.type === 'pen') {
-          item.points = item.points.map(transformPoint);
-        } else {
-          const next = transformPoint(item);
-          item.xRatio = next.xRatio;
-          item.yRatio = next.yRatio;
-        }
-      });
-
-      renderAllPages();
-    }
-
-    // Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         printGradedPDF();
         return;
       }
-
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggleBold();
         return;
       }
-
       if (document.activeElement && document.activeElement.tagName === 'INPUT') {
         if (e.key === 'Enter') document.activeElement.blur();
         return;
       }
-
       if (document.activeElement && document.activeElement.isContentEditable) {
         if (e.key === 'Escape') document.activeElement.blur();
         return;
@@ -506,7 +570,6 @@
       }
     });
 
-    // Load PDF
     document.getElementById('pdf-upload').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -514,49 +577,31 @@
       const buffer = await file.arrayBuffer();
       originalPdfBytes = new Uint8Array(buffer);
       items = [];
-      pageRotations = {};
       undoStack = [];
       redoStack = [];
       selectedTextId = null;
+      updateGrandTotal();
       await renderAllPages();
     });
 
     function changeZoom(delta) {
       if (!originalPdfBytes) return;
-      currentScale = Math.min(2.6, Math.max(0.7, +(currentScale + delta).toFixed(1)));
+      currentScale = Math.min(2.6, Math.max(0.7, +(currentScale + delta).toFixed(2)));
       document.getElementById('zoom-level').textContent = Math.round(currentScale * 100) + '%';
       renderAllPages();
     }
 
     async function renderAllPages() {
       const container = document.getElementById('viewer-container');
-      const prevScrollTop = container.scrollTop;
       container.innerHTML = '';
 
       const pdf = await pdfjsLib.getDocument({ data: originalPdfBytes.slice() }).promise;
-      document.getElementById('page-info').textContent = `Pages: ${pdf.numPages}`;
+      document.getElementById('page-info').textContent = `${pdf.numPages}p`;
 
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         const pageIndex = pageNum - 1;
         const page = await pdf.getPage(pageNum);
-        const extraRot = pageRotations[pageIndex] || 0;
-        const totalRotation = (page.rotate + extraRot) % 360;
-        const viewport = page.getViewport({ scale: currentScale, rotation: totalRotation });
-
-        const pageBlock = document.createElement('div');
-        pageBlock.className = 'page-block';
-
-        // Per-Page Controls Header (Page Number + Rotate Left / Rotate Right)
-        const controls = document.createElement('div');
-        controls.className = 'page-controls';
-        controls.innerHTML = `
-          <span>Page ${pageNum} of ${pdf.numPages}</span>
-          <button type="button" class="page-rot-btn" title="Rotate Page 90° Left (CCW)">↺</button>
-          <button type="button" class="page-rot-btn" title="Rotate Page 90° Right (CW)">↻</button>
-        `;
-        const [btnLeft, btnRight] = controls.querySelectorAll('button');
-        btnLeft.onclick = () => rotatePage(pageIndex, -90);
-        btnRight.onclick = () => rotatePage(pageIndex, 90);
+        const viewport = page.getViewport({ scale: currentScale });
 
         const wrapper = document.createElement('div');
         wrapper.className = 'page-wrapper ' + (
@@ -582,18 +627,13 @@
         wrapper.appendChild(pdfCanvas);
         wrapper.appendChild(drawCanvas);
         wrapper.appendChild(annoLayer);
-
-        pageBlock.appendChild(controls);
-        pageBlock.appendChild(wrapper);
-        container.appendChild(pageBlock);
+        container.appendChild(wrapper);
 
         await page.render({ canvasContext: pdfCanvas.getContext('2d'), viewport }).promise;
 
         redrawPageItems(pageIndex, annoLayer, drawCanvas, wrapper);
         setupPageInteractions(wrapper, pageIndex, annoLayer, drawCanvas);
       }
-
-      container.scrollTop = prevScrollTop;
     }
 
     function eraseStrokesNear(pageIndex, xRatio, yRatio) {
@@ -601,8 +641,7 @@
       const beforeCount = items.length;
       const remaining = items.filter(item => {
         if (item.pageIndex !== pageIndex || item.type !== 'pen') return true;
-        const hit = item.points.some(pt => Math.hypot(pt.xRatio - xRatio, pt.yRatio - yRatio) < threshold);
-        return !hit;
+        return !item.points.some(pt => Math.hypot(pt.xRatio - xRatio, pt.yRatio - yRatio) < threshold);
       });
       if (remaining.length !== beforeCount) {
         saveHistory();
@@ -639,7 +678,7 @@
           saveHistory();
           const item = { id: Date.now() + Math.random(), pageIndex, type: currentTool, xRatio, yRatio };
           items.push(item);
-          renderSingleDOMItem(item, annoLayer, wrapper, drawCanvas);
+          renderSingleDOMItem(item, annoLayer, wrapper);
         } else if (currentTool === 'text') {
           saveHistory();
           const item = {
@@ -650,11 +689,12 @@
             yRatio,
             text: '',
             fontSize: currentFontSize,
-            bold: currentBold
+            bold: currentBold,
+            includeInSum: false
           };
           items.push(item);
           selectedTextId = item.id;
-          const box = renderSingleDOMItem(item, annoLayer, wrapper, drawCanvas);
+          const box = renderSingleDOMItem(item, annoLayer, wrapper);
           setTimeout(() => box.focus(), 0);
         } else if (currentTool === 'pen') {
           saveHistory();
@@ -695,7 +735,7 @@
       });
     }
 
-    function renderSingleDOMItem(item, annoLayer, pageWrapper, drawCanvas) {
+    function renderSingleDOMItem(item, annoLayer, pageWrapper) {
       if (item.type === 'tick' || item.type === 'cross') {
         const el = document.createElement('div');
         el.style.left = (item.xRatio * 100) + '%';
@@ -738,6 +778,21 @@
         box.style.fontWeight = itemBold ? '700' : '400';
         box.textContent = item.text;
 
+        const sumBtn = document.createElement('button');
+        sumBtn.type = 'button';
+        sumBtn.className = 'sum-toggle-btn' + (item.includeInSum ? ' included' : '');
+        sumBtn.textContent = '+Sum';
+        sumBtn.title = 'Click to include/exclude this subpart total in the Grand Total';
+
+        sumBtn.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          saveHistory();
+          item.includeInSum = !item.includeInSum;
+          sumBtn.classList.toggle('included', item.includeInSum);
+          updateGrandTotal();
+        });
+
         let textBeforeEdit = item.text;
 
         textWrap.addEventListener('mousedown', (e) => {
@@ -747,14 +802,12 @@
             items = items.filter(i => i.id !== item.id);
             textWrap.remove();
             if (selectedTextId === item.id) selectedTextId = null;
+            updateGrandTotal();
           }
         });
 
         box.addEventListener('focus', () => {
-          if (currentTool === 'eraser') {
-            box.blur();
-            return;
-          }
+          if (currentTool === 'eraser') { box.blur(); return; }
           textBeforeEdit = item.text;
           document.querySelectorAll('.red-text-wrapper.selected').forEach(el => el.classList.remove('selected'));
           textWrap.classList.add('selected');
@@ -762,13 +815,13 @@
 
           currentFontSize = item.fontSize || 16;
           document.getElementById('font-size-input').value = currentFontSize;
-
           currentBold = item.bold !== undefined ? item.bold : true;
           document.getElementById('btn-bold').classList.toggle('active', currentBold);
         });
 
         box.addEventListener('input', () => {
           item.text = box.innerText;
+          if (item.includeInSum) updateGrandTotal();
         });
 
         box.addEventListener('blur', () => {
@@ -776,11 +829,13 @@
             items = items.filter(i => i.id !== item.id);
             textWrap.remove();
             if (selectedTextId === item.id) selectedTextId = null;
+            updateGrandTotal();
           } else if (box.innerText !== textBeforeEdit && textBeforeEdit !== '') {
             const currentVal = item.text;
             item.text = textBeforeEdit;
             saveHistory();
             item.text = currentVal;
+            updateGrandTotal();
           }
         });
 
@@ -803,12 +858,11 @@
           textWrap.style.top = (item.yRatio * 100) + '%';
         });
 
-        window.addEventListener('mouseup', () => {
-          dragging = false;
-        });
+        window.addEventListener('mouseup', () => { dragging = false; });
 
         textWrap.appendChild(handle);
         textWrap.appendChild(box);
+        textWrap.appendChild(sumBtn);
         annoLayer.appendChild(textWrap);
         return box;
       }
@@ -824,7 +878,7 @@
       const strokes = items.filter(i => i.pageIndex === pageIndex && i.type === 'pen');
       for (const s of strokes) {
         if (s.points.length < 2) continue;
-        ctx.lineWidth = (s.lineWidth || 2.5) * (currentScale / 1.3);
+        ctx.lineWidth = (s.lineWidth || 2.5) * (currentScale / 1.25);
         ctx.beginPath();
         ctx.moveTo(s.points[0].xRatio * drawCanvas.width, s.points[0].yRatio * drawCanvas.height);
         for (let k = 1; k < s.points.length; k++) {
@@ -838,138 +892,81 @@
       annoLayer.innerHTML = '';
       items
         .filter(i => i.pageIndex === pageIndex && i.type !== 'pen')
-        .forEach(item => renderSingleDOMItem(item, annoLayer, pageWrapper, drawCanvas));
+        .forEach(item => renderSingleDOMItem(item, annoLayer, pageWrapper));
       redrawPenCanvas(pageIndex, drawCanvas);
     }
 
     function undoLast() {
       if (undoStack.length === 0) return;
-      redoStack.push(JSON.stringify({ items, pageRotations }));
-      const state = JSON.parse(undoStack.pop());
-      items = state.items;
-      pageRotations = state.pageRotations || {};
+      redoStack.push(JSON.stringify(items));
+      items = JSON.parse(undoStack.pop());
       selectedTextId = null;
+      updateGrandTotal();
       renderAllPages();
     }
 
     function redoLast() {
       if (redoStack.length === 0) return;
-      undoStack.push(JSON.stringify({ items, pageRotations }));
-      const state = JSON.parse(redoStack.pop());
-      items = state.items;
-      pageRotations = state.pageRotations || {};
+      undoStack.push(JSON.stringify(items));
+      items = JSON.parse(redoStack.pop());
       selectedTextId = null;
+      updateGrandTotal();
       renderAllPages();
     }
 
-    // Map visual screen ratios (xRatio, yRatio) to pdf-lib unrotated page coordinates
-    function mapVisualToPdfCoords(xRatio, yRatio, width, height, totalRotation) {
-      const rot = ((totalRotation % 360) + 360) % 360;
-      if (rot === 90) {
-        return { x: yRatio * width, y: xRatio * height };
-      } else if (rot === 180) {
-        return { x: (1 - xRatio) * width, y: yRatio * height };
-      } else if (rot === 270) {
-        return { x: (1 - yRatio) * width, y: (1 - xRatio) * height };
-      }
-      // rot === 0
-      return { x: xRatio * width, y: (1 - yRatio) * height };
-    }
-
-    // Offset vector in PDF coordinates for upright screen orientation
-    function getUprightVector(dx, dy, totalRotation) {
-      const rot = ((totalRotation % 360) + 360) % 360;
-      if (rot === 90) return { x: -dy, y: dx };
-      if (rot === 180) return { x: -dx, y: -dy };
-      if (rot === 270) return { x: dy, y: -dx };
-      return { x: dx, y: dy };
-    }
-
+    // Build Pure Red-Ink Evaluated PDF + Grand Total Summary Page
     async function buildEvaluatedPdfBytes() {
-      const { PDFDocument, rgb, StandardFonts, degrees } = PDFLib;
+      const { PDFDocument, rgb, StandardFonts } = PDFLib;
       const pdfDoc = await PDFDocument.load(originalPdfBytes.slice());
       const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
       const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
       const pages = pdfDoc.getPages();
-      const RED = rgb(0.86, 0.15, 0.15);
 
-      // Apply per-page rotations first
-      pages.forEach((page, idx) => {
-        const extraRot = pageRotations[idx] || 0;
-        if (extraRot !== 0) {
-          const baseRot = page.getRotation().angle;
-          page.setRotation(degrees((baseRot + extraRot) % 360));
-        }
+      const RED = rgb(0.86, 0.15, 0.15);
+      const grandTotal = updateGrandTotal();
+      const maxMarks = parseFloat(document.getElementById('max-marks-input').value) || 70;
+
+      // 1. Stamp Red Running Header Score on every page
+      pages.forEach((p, idx) => {
+        const { width, height } = p.getSize();
+        p.drawText(`Total Marks: ${maxMarks}`, { x: width - 145, y: height - 22, size: 9.5, font: boldFont, color: RED });
+        p.drawText(`Marks Obtained: ${grandTotal}`, { x: width - 145, y: height - 35, size: 9.5, font: boldFont, color: RED });
+        p.drawText(`Page ${String(idx + 1).padStart(2, '0')}`, { x: width - 52, y: 12, size: 8.5, font: boldFont, color: RED });
       });
 
+      // 2. Burn all Red-Ink Marks, Ticks, Crosses & Pen Strokes onto pages
       for (const item of items) {
         const page = pages[item.pageIndex];
         if (!page) continue;
         const { width, height } = page.getSize();
-        const totalRot = page.getRotation().angle;
 
         if (item.type === 'tick') {
-          const center = mapVisualToPdfCoords(item.xRatio, item.yRatio, width, height, totalRot);
-          const p1 = getUprightVector(-8, 0, totalRot);
-          const p2 = getUprightVector(-2, -7, totalRot);
-          const p3 = getUprightVector(11, 10, totalRot);
-
-          page.drawLine({
-            start: { x: center.x + p1.x, y: center.y + p1.y },
-            end: { x: center.x + p2.x, y: center.y + p2.y },
-            thickness: 2.5,
-            color: RED
-          });
-          page.drawLine({
-            start: { x: center.x + p2.x, y: center.y + p2.y },
-            end: { x: center.x + p3.x, y: center.y + p3.y },
-            thickness: 2.5,
-            color: RED
-          });
+          const x = item.xRatio * width;
+          const y = height - item.yRatio * height;
+          page.drawLine({ start: { x: x - 8, y: y }, end: { x: x - 2, y: y - 7 }, thickness: 2.5, color: RED });
+          page.drawLine({ start: { x: x - 2, y: y - 7 }, end: { x: x + 11, y: y + 10 }, thickness: 2.5, color: RED });
         } else if (item.type === 'cross') {
-          const center = mapVisualToPdfCoords(item.xRatio, item.yRatio, width, height, totalRot);
-          const d1 = getUprightVector(-7, -7, totalRot);
-          const d2 = getUprightVector(7, 7, totalRot);
-          const d3 = getUprightVector(-7, 7, totalRot);
-          const d4 = getUprightVector(7, -7, totalRot);
-
-          page.drawLine({
-            start: { x: center.x + d1.x, y: center.y + d1.y },
-            end: { x: center.x + d2.x, y: center.y + d2.y },
-            thickness: 2.5,
-            color: RED
-          });
-          page.drawLine({
-            start: { x: center.x + d3.x, y: center.y + d3.y },
-            end: { x: center.x + d4.x, y: center.y + d4.y },
-            thickness: 2.5,
-            color: RED
-          });
+          const x = item.xRatio * width;
+          const y = height - item.yRatio * height;
+          page.drawLine({ start: { x: x - 7, y: y - 7 }, end: { x: x + 7, y: y + 7 }, thickness: 2.5, color: RED });
+          page.drawLine({ start: { x: x - 7, y: y + 7 }, end: { x: x + 7, y: y - 7 }, thickness: 2.5, color: RED });
         } else if (item.type === 'text' && item.text && item.text.trim()) {
           const pdfFontSize = Math.round((item.fontSize || 16) * 0.8);
           const activeFont = (item.bold !== false) ? boldFont : regularFont;
-          const anchor = mapVisualToPdfCoords(item.xRatio, item.yRatio, width, height, totalRot);
-          const lines = item.text.split('\n');
-
-          lines.forEach((line, lineIdx) => {
-            const offset = getUprightVector(8, -(pdfFontSize * 0.35) - (lineIdx * pdfFontSize * 1.25), totalRot);
-            page.drawText(line, {
-              x: anchor.x + offset.x,
-              y: anchor.y + offset.y,
-              size: pdfFontSize,
-              font: activeFont,
-              color: RED,
-              rotate: degrees(totalRot)
-            });
-          });
+          const x = (item.xRatio * width) + 8;
+          let y = height - (item.yRatio * height) - (pdfFontSize * 0.35);
+          for (const line of item.text.split('\n')) {
+            page.drawText(line, { x, y, size: pdfFontSize, font: activeFont, color: RED });
+            y -= pdfFontSize * 1.25;
+          }
         } else if (item.type === 'pen' && item.points.length > 1) {
           const strokeThickness = (item.lineWidth || 2.5) * 0.85;
           for (let k = 1; k < item.points.length; k++) {
-            const p1 = mapVisualToPdfCoords(item.points[k - 1].xRatio, item.points[k - 1].yRatio, width, height, totalRot);
-            const p2 = mapVisualToPdfCoords(item.points[k].xRatio, item.points[k].yRatio, width, height, totalRot);
+            const p1 = item.points[k - 1];
+            const p2 = item.points[k];
             page.drawLine({
-              start: p1,
-              end: p2,
+              start: { x: p1.xRatio * width, y: height - p1.yRatio * height },
+              end: { x: p2.xRatio * width, y: height - p2.yRatio * height },
               thickness: strokeThickness,
               color: RED
             });
@@ -977,14 +974,43 @@
         }
       }
 
+      // 3. Append Red-Ink Subpart Marks Summary Page if any +Sum subpart totals exist
+      const subpartEntries = items.filter(i => i.type === 'text' && i.includeInSum && i.text && i.text.trim());
+      if (subpartEntries.length > 0) {
+        const refSize = pages[0].getSize();
+        const summaryPage = pdfDoc.addPage([refSize.width, refSize.height]);
+        const { width: sw, height: sh } = summaryPage.getSize();
+
+        summaryPage.drawText('Evaluation Summary (Subpart-Wise Marks)', { x: 45, y: sh - 55, size: 15, font: boldFont, color: RED });
+        summaryPage.drawText(`Grand Total Obtained: ${grandTotal} / ${maxMarks}`, { x: 45, y: sh - 78, size: 12, font: boldFont, color: RED });
+
+        let curY = sh - 115;
+        summaryPage.drawLine({ start: { x: 45, y: curY + 14 }, end: { x: sw - 45, y: curY + 14 }, thickness: 1.2, color: RED });
+        summaryPage.drawText('Subpart Entry', { x: 50, y: curY, size: 10.5, font: boldFont, color: RED });
+        summaryPage.drawText('Page No.', { x: 310, y: curY, size: 10.5, font: boldFont, color: RED });
+        summaryPage.drawText('Marks Counted', { x: 420, y: curY, size: 10.5, font: boldFont, color: RED });
+        summaryPage.drawLine({ start: { x: 45, y: curY - 6 }, end: { x: sw - 45, y: curY - 6 }, thickness: 1.2, color: RED });
+
+        curY -= 24;
+        for (const entry of subpartEntries) {
+          if (curY < 70) break;
+          const label = entry.text.replace(/\n/g, ' ').trim();
+          const val = extractMarksFromText(entry.text);
+          summaryPage.drawText(label, { x: 50, y: curY, size: 10, font: regularFont, color: RED });
+          summaryPage.drawText(`Page ${entry.pageIndex + 1}`, { x: 315, y: curY, size: 10, font: regularFont, color: RED });
+          summaryPage.drawText(String(val), { x: 440, y: curY, size: 10, font: boldFont, color: RED });
+          curY -= 20;
+        }
+
+        summaryPage.drawLine({ start: { x: 45, y: curY + 8 }, end: { x: sw - 45, y: curY + 8 }, thickness: 1.2, color: RED });
+        summaryPage.drawText(`TOTAL MARKS: ${grandTotal} / ${maxMarks}`, { x: 310, y: curY - 10, size: 11.5, font: boldFont, color: RED });
+      }
+
       return await pdfDoc.save();
     }
 
     async function printGradedPDF() {
-      if (!originalPdfBytes) {
-        alert('Please open a PDF file first.');
-        return;
-      }
+      if (!originalPdfBytes) return alert('Please open a PDF file first.');
       try {
         const pdfBytes = await buildEvaluatedPdfBytes();
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -995,33 +1021,22 @@
 
         printFrame = document.createElement('iframe');
         printFrame.id = 'pdf-print-frame';
-        printFrame.style.position = 'fixed';
-        printFrame.style.right = '0';
-        printFrame.style.bottom = '0';
-        printFrame.style.width = '0';
-        printFrame.style.height = '0';
-        printFrame.style.border = '0';
+        printFrame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
         printFrame.src = url;
-
         printFrame.onload = () => {
           setTimeout(() => {
             printFrame.contentWindow.focus();
             printFrame.contentWindow.print();
           }, 250);
         };
-
         document.body.appendChild(printFrame);
       } catch (err) {
-        console.error(err);
         alert('Error preparing print view: ' + err.message);
       }
     }
 
     async function downloadGradedPDF() {
-      if (!originalPdfBytes) {
-        alert('Please open a PDF file first.');
-        return;
-      }
+      if (!originalPdfBytes) return alert('Please open a PDF file first.');
       try {
         const pdfBytes = await buildEvaluatedPdfBytes();
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
@@ -1039,7 +1054,6 @@
           URL.revokeObjectURL(url);
         }, 1000);
       } catch (err) {
-        console.error(err);
         alert('Error generating PDF: ' + err.message);
       }
     }
