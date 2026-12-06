@@ -108,7 +108,6 @@
     .t-m-input { width: 54px; font-weight: 600; text-align: center; }
     .t-size-input { width: 46px; font-weight: 600; text-align: center; }
 
-    /* Sub-panel for Subpart Marks inputs */
     .subpart-box {
       display: inline-flex;
       align-items: center;
@@ -119,7 +118,6 @@
       border-radius: 7px;
     }
 
-    /* Color Swatches + Custom Color Picker */
     .color-palette {
       display: inline-flex;
       align-items: center;
@@ -134,7 +132,7 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      border: 1.5px solid rgba(0,0,0,0.2);
+      border: 1.5px solid rgba(0, 0, 0, 0.2);
       cursor: pointer;
       padding: 0;
     }
@@ -254,12 +252,10 @@
 
     .annotation-layer { pointer-events: none; }
 
-    /* Heavy ✔ and ✘ Marks */
     .stamp-mark {
       position: absolute;
       transform: translate(-50%, -50%);
       font-weight: 900;
-      font-size: 30px;
       line-height: 1;
       pointer-events: none;
     }
@@ -274,7 +270,6 @@
       background: rgba(220, 38, 38, 0.18);
     }
 
-    /* Editable & Movable Text / Subpart Container */
     .red-text-wrapper {
       position: absolute;
       transform: translate(-6px, -50%);
@@ -396,7 +391,6 @@
       font-size: 14px;
     }
 
-    /* Empty State Card */
     .empty-state {
       margin-top: 15vh;
       background: var(--toolbar-bg);
@@ -413,13 +407,16 @@
 
   <!-- Top Toolbar -->
   <header class="pdfjs-toolbar">
-    <!-- Left: Open PDF, Add Page & Screen-Only Grand Total -->
+    <!-- Left: Open PDF, Append Pages from Another PDF & Screen-Only Grand Total -->
     <div class="toolbar-group">
-      <label class="t-btn" style="background:#ebe3d5; border-color:#cfc4b2;" title="Open Student PDF">
+      <label class="t-btn" style="background:#ebe3d5; border-color:#cfc4b2;" title="Open Student PDF (or re-open a previously downloaded copy to continue editing)">
         📂 Open PDF
         <input type="file" id="pdf-upload" accept="application/pdf" hidden />
       </label>
-      <button class="t-btn" onclick="addBlankPage()" title="Add a blank A4 page to the PDF">+ Add Page</button>
+      <label class="t-btn" style="background:#ebe3d5; border-color:#cfc4b2;" title="Import and append pages from another PDF file">
+        + Add Pages from PDF
+        <input type="file" id="pdf-append-upload" accept="application/pdf" hidden />
+      </label>
       <span class="page-indicator" id="page-info">0p</span>
 
       <div class="score-pill" title="Live Calculated Total (On-Screen Only — Not Printed on PDF)">
@@ -501,7 +498,7 @@
       <button class="t-btn" onclick="changeZoom(0.2)" title="Zoom In">+</button>
       <div class="divider"></div>
       <button class="t-btn" onclick="printGradedPDF()" title="Print Evaluated PDF (Ctrl+P)">🖨 Print</button>
-      <button class="t-btn btn-download" onclick="downloadGradedPDF()" title="Download Evaluated PDF">⬇ Download</button>
+      <button class="t-btn btn-download" onclick="downloadGradedPDF()" title="Download Evaluated PDF (Remains Re-Editable when Re-Uploaded)">⬇ Download</button>
     </div>
   </header>
 
@@ -510,7 +507,7 @@
     <div class="empty-state">
       <h3>Open a Student Answer Sheet PDF to Begin Evaluation</h3>
       <p><strong>✔ Right (1)</strong> &bull; <strong>✘ Wrong (2)</strong> &bull; <strong>🏷 Subpart Marks (3)</strong> (Subpart No. + Marks) &bull; <strong>T Text Alone (4)</strong> &bull; <strong>✎ Draw (5)</strong> &bull; <strong>⌫ Eraser (6)</strong></p>
-      <p style="font-size:12.5px; color:#6e6256;">Rotate any page directly from its top bar, add extra pages anytime, and click <strong>📊 Summary</strong> to view the on-screen subpart marks breakdown.</p>
+      <p style="font-size:12.5px; color:#6e6256;">Re-uploading any PDF downloaded from this tool restores all previous marks, ticks, crosses, and text so you can keep editing them.</p>
     </div>
   </main>
 
@@ -533,21 +530,37 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    let currentTool = 'tick'; // 'tick' | 'cross' | 'subpart' | 'text' | 'pen' | 'eraser'
+    let currentTool = 'tick';
     let currentScale = 1.25;
     let currentFontSize = 16;
     let currentBold = true;
     let currentColor = '#dc2626';
     let selectedTextId = null;
 
-    let originalPdfBytes = null;
     let originalFileName = 'evaluated_copy.pdf';
-
-    // Page descriptors: { type: 'pdf', pdfPageNum: 1..N, rotation: 0|90|180|270 } or { type: 'blank', rotation: 0 }
+    let sourceDocs = [];
     let pageList = [];
     let items = [];
     let undoStack = [];
     let redoStack = [];
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
 
     function saveHistory() {
       undoStack.push(JSON.stringify({ items, pageList }));
@@ -567,7 +580,6 @@
 
     function parseSubpartMarks(text) {
       if (!text) return 0;
-      // Match patterns like "2a - 2 marks", "3b - 4.5 marks", "2a: 3", or trailing number
       const dashMatch = text.match(/[-:=]\s*([+-]?\d+(?:\.\d+)?)/);
       if (dashMatch) return parseFloat(dashMatch[1]) || 0;
       const nums = text.match(/([+-]?\d+(?:\.\d+)?)/g);
@@ -655,7 +667,6 @@
       }
     }
 
-    // Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
@@ -693,44 +704,133 @@
       }
     });
 
-    // Load PDF
+    function captureScrollAnchor() {
+      const container = document.getElementById('viewer-container');
+      const blocks = container.querySelectorAll('.page-block');
+      if (blocks.length === 0) return { pageIndex: 0, pageProgress: 0, scrollLeft: 0 };
+
+      const currentTop = container.scrollTop;
+      let targetIndex = 0;
+      let pageProgress = 0;
+
+      for (let i = 0; i < blocks.length; i++) {
+        const block = blocks[i];
+        const blockTop = block.offsetTop - container.offsetTop;
+        const blockHeight = block.offsetHeight || 1;
+        if (currentTop >= blockTop - 30) {
+          targetIndex = i;
+          pageProgress = Math.max(0, Math.min(1, (currentTop - blockTop) / blockHeight));
+        } else {
+          break;
+        }
+      }
+
+      return { pageIndex: targetIndex, pageProgress, scrollLeft: container.scrollLeft };
+    }
+
+    function restoreScrollAnchor(anchor) {
+      if (!anchor) return;
+      const container = document.getElementById('viewer-container');
+      const blocks = container.querySelectorAll('.page-block');
+      if (blocks.length === 0) return;
+
+      const idx = Math.min(anchor.pageIndex, blocks.length - 1);
+      const targetBlock = blocks[idx];
+      const blockTop = targetBlock.offsetTop - container.offsetTop;
+      const targetScrollTop = blockTop + (anchor.pageProgress * targetBlock.offsetHeight);
+
+      requestAnimationFrame(() => {
+        container.scrollTop = targetScrollTop;
+        container.scrollLeft = anchor.scrollLeft;
+      });
+    }
+
+    // Open Student PDF (or Re-Open a Previously Downloaded PDF with Live Editable Annotations)
     document.getElementById('pdf-upload').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      originalFileName = file.name.replace(/\.pdf$/i, '') + '_evaluated.pdf';
-      const buffer = await file.arrayBuffer();
-      originalPdfBytes = new Uint8Array(buffer);
+      e.target.value = '';
 
-      const pdf = await pdfjsLib.getDocument({ data: originalPdfBytes.slice() }).promise;
-      pageList = [];
-      for (let i = 1; i <= pdf.numPages; i++) {
-        pageList.push({ type: 'pdf', pdfPageNum: i, rotation: 0 });
+      const baseName = file.name.replace(/_evaluated\.pdf$/i, '').replace(/\.pdf$/i, '');
+      originalFileName = baseName + '_evaluated.pdf';
+
+      const buffer = await file.arrayBuffer();
+      const uploadedBytes = new Uint8Array(buffer);
+
+      let restored = false;
+      try {
+        const checkDoc = await PDFLib.PDFDocument.load(uploadedBytes.slice());
+        const keywords = checkDoc.getKeywords();
+        if (keywords && keywords.startsWith('COPY_EVALUATOR_STATE_V1:')) {
+          const jsonStr = decodeURIComponent(escape(atob(keywords.slice('COPY_EVALUATOR_STATE_V1:'.length))));
+          const savedState = JSON.parse(jsonStr);
+
+          sourceDocs = savedState.sourceDocsB64.map(b64 => base64ToBytes(b64));
+          pageList = savedState.pageList;
+          items = savedState.items;
+          restored = true;
+        }
+      } catch (err) {
+        console.warn('Standard PDF loaded (no embedded session state):', err);
       }
-      items = [];
+
+      if (!restored) {
+        sourceDocs = [uploadedBytes];
+        const pdf = await pdfjsLib.getDocument({ data: uploadedBytes.slice() }).promise;
+        pageList = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          pageList.push({ docIndex: 0, pdfPageNum: i, rotation: 0 });
+        }
+        items = [];
+      }
+
       undoStack = [];
       redoStack = [];
       selectedTextId = null;
       updateGrandTotal();
-      await renderAllPages(true);
+      await renderAllPages(null);
+      document.getElementById('viewer-container').scrollTop = 0;
     });
 
-    // Add Blank Page
-    async function addBlankPage() {
-      if (!originalPdfBytes) return alert('Please open a PDF file first.');
-      saveHistory();
-      pageList.push({ type: 'blank', rotation: 0 });
-      await renderAllPages(false);
-      const container = document.getElementById('viewer-container');
-      container.scrollTop = container.scrollHeight;
-    }
+    // Add Pages from Another PDF File
+    document.getElementById('pdf-append-upload').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
 
-    // Rotate Specific Page by 90 degrees clockwise (transforming existing coordinates so marks stay aligned)
+      if (sourceDocs.length === 0) {
+        alert('Please open your main student PDF first using "Open PDF".');
+        return;
+      }
+
+      const anchor = captureScrollAnchor();
+      saveHistory();
+
+      const buffer = await file.arrayBuffer();
+      const extraBytes = new Uint8Array(buffer);
+      const newDocIndex = sourceDocs.length;
+      sourceDocs.push(extraBytes);
+
+      const extraPdf = await pdfjsLib.getDocument({ data: extraBytes.slice() }).promise;
+      for (let i = 1; i <= extraPdf.numPages; i++) {
+        pageList.push({ docIndex: newDocIndex, pdfPageNum: i, rotation: 0 });
+      }
+
+      await renderAllPages(anchor);
+      const container = document.getElementById('viewer-container');
+      const blocks = container.querySelectorAll('.page-block');
+      const firstNewBlock = blocks[blocks.length - extraPdf.numPages];
+      if (firstNewBlock) {
+        container.scrollTop = firstNewBlock.offsetTop - container.offsetTop;
+      }
+    });
+
     async function rotatePage(pageIndex) {
+      const anchor = captureScrollAnchor();
       saveHistory();
       const pageObj = pageList[pageIndex];
       pageObj.rotation = (pageObj.rotation + 90) % 360;
 
-      // Rotate coordinates 90° clockwise: (x, y) -> (1 - y, x)
       items.forEach(item => {
         if (item.pageIndex !== pageIndex) return;
         if (item.type === 'pen') {
@@ -745,60 +845,45 @@
         }
       });
 
-      await renderAllPages(false);
+      await renderAllPages(anchor);
     }
 
-    // Zoom without jumping back to Page 1
     async function changeZoom(delta) {
-      if (!originalPdfBytes) return;
-      const container = document.getElementById('viewer-container');
-      const prevRatioY = container.scrollHeight > 0 ? container.scrollTop / container.scrollHeight : 0;
-      const prevRatioX = container.scrollWidth > 0 ? container.scrollLeft / container.scrollWidth : 0;
+      if (sourceDocs.length === 0) return;
+      const anchor = captureScrollAnchor();
 
       currentScale = Math.min(2.6, Math.max(0.7, +(currentScale + delta).toFixed(2)));
       document.getElementById('zoom-level').textContent = Math.round(currentScale * 100) + '%';
 
-      await renderAllPages(false);
-      container.scrollTop = prevRatioY * container.scrollHeight;
-      container.scrollLeft = prevRatioX * container.scrollWidth;
+      await renderAllPages(anchor);
     }
 
-    async function renderAllPages(resetScroll = false) {
+    async function renderAllPages(scrollAnchor) {
       const container = document.getElementById('viewer-container');
-      const savedScrollTop = container.scrollTop;
-      const savedScrollLeft = container.scrollLeft;
+      const loadedPdfJsDocs = await Promise.all(
+        sourceDocs.map(bytes => pdfjsLib.getDocument({ data: bytes.slice() }).promise)
+      );
 
-      container.innerHTML = '';
+      const frag = document.createDocumentFragment();
       document.getElementById('page-info').textContent = `${pageList.length}p`;
-
-      const pdf = await pdfjsLib.getDocument({ data: originalPdfBytes.slice() }).promise;
 
       for (let pageIndex = 0; pageIndex < pageList.length; pageIndex++) {
         const pDesc = pageList[pageIndex];
+        const pdfDoc = loadedPdfJsDocs[pDesc.docIndex];
 
         const pageBlock = document.createElement('div');
         pageBlock.className = 'page-block';
 
-        // Per-Page Header Bar with Rotate Control
         const miniBar = document.createElement('div');
         miniBar.className = 'page-mini-bar';
         miniBar.innerHTML = `
-          <span>Page ${pageIndex + 1} of ${pageList.length}${pDesc.type === 'blank' ? ' (Added Blank Sheet)' : ''}</span>
+          <span>Page ${pageIndex + 1} of ${pageList.length}${pDesc.docIndex > 0 ? ' (Added PDF Sheet)' : ''}</span>
           <button type="button" class="mini-btn" onclick="rotatePage(${pageIndex})" title="Rotate this page 90° clockwise">↻ Rotate 90°</button>
         `;
 
-        let width, height, pdfPage = null, viewport = null;
-        if (pDesc.type === 'pdf') {
-          pdfPage = await pdf.getPage(pDesc.pdfPageNum);
-          const totalRot = (pdfPage.rotate + pDesc.rotation) % 360;
-          viewport = pdfPage.getViewport({ scale: currentScale, rotation: totalRot });
-          width = viewport.width;
-          height = viewport.height;
-        } else {
-          const isLandscape = (pDesc.rotation % 180) !== 0;
-          width = (isLandscape ? 842 : 595) * currentScale;
-          height = (isLandscape ? 595 : 842) * currentScale;
-        }
+        const pdfPage = await pdfDoc.getPage(pDesc.pdfPageNum);
+        const totalRot = (pdfPage.rotate + pDesc.rotation) % 360;
+        const viewport = pdfPage.getViewport({ scale: currentScale, rotation: totalRot });
 
         const wrapper = document.createElement('div');
         wrapper.className = 'page-wrapper ' + (
@@ -806,17 +891,17 @@
           currentTool === 'pen' ? 'cursor-pen' :
           currentTool === 'eraser' ? 'cursor-eraser' : 'cursor-stamp'
         );
-        wrapper.style.width = width + 'px';
-        wrapper.style.height = height + 'px';
+        wrapper.style.width = viewport.width + 'px';
+        wrapper.style.height = viewport.height + 'px';
 
         const pdfCanvas = document.createElement('canvas');
-        pdfCanvas.width = width;
-        pdfCanvas.height = height;
+        pdfCanvas.width = viewport.width;
+        pdfCanvas.height = viewport.height;
 
         const drawCanvas = document.createElement('canvas');
         drawCanvas.className = 'draw-canvas';
-        drawCanvas.width = width;
-        drawCanvas.height = height;
+        drawCanvas.width = viewport.width;
+        drawCanvas.height = viewport.height;
 
         const annoLayer = document.createElement('div');
         annoLayer.className = 'annotation-layer';
@@ -827,26 +912,19 @@
 
         pageBlock.appendChild(miniBar);
         pageBlock.appendChild(wrapper);
-        container.appendChild(pageBlock);
+        frag.appendChild(pageBlock);
 
-        if (pdfPage) {
-          await pdfPage.render({ canvasContext: pdfCanvas.getContext('2d'), viewport }).promise;
-        } else {
-          const ctx = pdfCanvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-        }
+        await pdfPage.render({ canvasContext: pdfCanvas.getContext('2d'), viewport }).promise;
 
         redrawPageItems(pageIndex, annoLayer, drawCanvas, wrapper);
         setupPageInteractions(wrapper, pageIndex, annoLayer, drawCanvas);
       }
 
-      if (!resetScroll) {
-        container.scrollTop = savedScrollTop;
-        container.scrollLeft = savedScrollLeft;
-      } else {
-        container.scrollTop = 0;
-        container.scrollLeft = 0;
+      container.innerHTML = '';
+      container.appendChild(frag);
+
+      if (scrollAnchor) {
+        restoreScrollAnchor(scrollAnchor);
       }
     }
 
@@ -982,6 +1060,7 @@
         const el = document.createElement('div');
         el.style.left = (item.xRatio * 100) + '%';
         el.style.top = (item.yRatio * 100) + '%';
+        el.style.fontSize = (28 * currentScale) + 'px';
         el.style.color = item.color || '#dc2626';
         el.className = 'stamp-mark';
         el.textContent = item.type === 'tick' ? '✔' : '✘';
@@ -1126,30 +1205,30 @@
       redrawPenCanvas(pageIndex, drawCanvas);
     }
 
-    // Undo & Redo preserving scroll position
     async function undoLast() {
       if (undoStack.length === 0) return;
+      const anchor = captureScrollAnchor();
       redoStack.push(JSON.stringify({ items, pageList }));
       const prev = JSON.parse(undoStack.pop());
       items = prev.items;
       pageList = prev.pageList;
       selectedTextId = null;
       updateGrandTotal();
-      await renderAllPages(false);
+      await renderAllPages(anchor);
     }
 
     async function redoLast() {
       if (redoStack.length === 0) return;
+      const anchor = captureScrollAnchor();
       undoStack.push(JSON.stringify({ items, pageList }));
       const next = JSON.parse(redoStack.pop());
       items = next.items;
       pageList = next.pageList;
       selectedTextId = null;
       updateGrandTotal();
-      await renderAllPages(false);
+      await renderAllPages(anchor);
     }
 
-    // Screen-Only Summary Pop-Up Modal
     function openSummaryModal() {
       const subpartItems = items.filter(i => i.type === 'subpart');
       const body = document.getElementById('summary-modal-body');
@@ -1157,7 +1236,7 @@
       if (subpartItems.length === 0) {
         body.innerHTML = `<p style="color:#6e6256; text-align:center; padding:20px 0;">No subpart marks recorded yet. Use the <strong>🏷 Subpart Marks (3)</strong> tab to mark each subpart.</p>`;
       } else {
-        let rows = subpartItems.map(item => {
+        const rows = subpartItems.map(item => {
           const qLabel = parseSubpartLabel(item.text);
           const marks = parseSubpartMarks(item.text);
           return `
@@ -1191,30 +1270,28 @@
       document.getElementById('summary-modal').classList.remove('open');
     }
 
-    // Build Clean Exported PDF (Honors Rotations & Added Blank Pages — NO Auto-Stamped Grand Total or Summary Page)
-    async function buildEvaluatedPdfBytes() {
+    // Build Clean Exported PDF using ZapfDingbats ✔ / ✘ glyphs + Embedded Editable State
+    async function buildEvaluatedPdfBytes(embedState = true) {
       const { PDFDocument, rgb, StandardFonts, degrees } = PDFLib;
-      const srcDoc = await PDFDocument.load(originalPdfBytes.slice());
+
+      const loadedSrcDocs = await Promise.all(
+        sourceDocs.map(bytes => PDFDocument.load(bytes.slice()))
+      );
       const outDoc = await PDFDocument.create();
 
       const boldFont = await outDoc.embedFont(StandardFonts.HelveticaBold);
       const regularFont = await outDoc.embedFont(StandardFonts.Helvetica);
+      const dingbatsFont = await outDoc.embedFont(StandardFonts.ZapfDingbats);
 
       for (let pageIndex = 0; pageIndex < pageList.length; pageIndex++) {
         const pDesc = pageList[pageIndex];
-        let outPage;
+        const srcDoc = loadedSrcDocs[pDesc.docIndex];
 
-        if (pDesc.type === 'pdf') {
-          const [copiedPage] = await outDoc.copyPages(srcDoc, [pDesc.pdfPageNum - 1]);
-          const existingRot = copiedPage.getRotation().angle || 0;
-          copiedPage.setRotation(degrees((existingRot + pDesc.rotation) % 360));
-          outPage = outDoc.addPage(copiedPage);
-        } else {
-          const isLandscape = (pDesc.rotation % 180) !== 0;
-          outPage = outDoc.addPage(isLandscape ? [842, 595] : [595, 842]);
-        }
+        const [copiedPage] = await outDoc.copyPages(srcDoc, [pDesc.pdfPageNum - 1]);
+        const existingRot = copiedPage.getRotation().angle || 0;
+        copiedPage.setRotation(degrees((existingRot + pDesc.rotation) % 360));
+        const outPage = outDoc.addPage(copiedPage);
 
-        // Compute visual dimensions & coordinate mapping when page is rotated
         const rot = (outPage.getRotation().angle || 0) % 360;
         const rawW = outPage.getWidth();
         const rawH = outPage.getHeight();
@@ -1237,19 +1314,24 @@
           const c = hexToRgbNorm(item.color || '#dc2626');
           const inkColor = rgb(c.r, c.g, c.b);
 
-          if (item.type === 'tick') {
-            const p1 = mapPoint(item.xRatio - 0.013, item.yRatio);
-            const p2 = mapPoint(item.xRatio - 0.003, item.yRatio + 0.01);
-            const p3 = mapPoint(item.xRatio + 0.018, item.yRatio - 0.015);
-            outPage.drawLine({ start: p1, end: p2, thickness: 2.8, color: inkColor });
-            outPage.drawLine({ start: p2, end: p3, thickness: 2.8, color: inkColor });
-          } else if (item.type === 'cross') {
-            const a1 = mapPoint(item.xRatio - 0.012, item.yRatio - 0.009);
-            const a2 = mapPoint(item.xRatio + 0.012, item.yRatio + 0.009);
-            const b1 = mapPoint(item.xRatio - 0.012, item.yRatio + 0.009);
-            const b2 = mapPoint(item.xRatio + 0.012, item.yRatio - 0.009);
-            outPage.drawLine({ start: a1, end: a2, thickness: 2.8, color: inkColor });
-            outPage.drawLine({ start: b1, end: b2, thickness: 2.8, color: inkColor });
+          if (item.type === 'tick' || item.type === 'cross') {
+            // Render exact ZapfDingbats ✔ (\u2714) and ✘ (\u2718) glyphs matching on-screen CSS
+            const glyph = item.type === 'tick' ? '\u2714' : '\u2718';
+            const glyphSize = 22;
+            const glyphWidth = dingbatsFont.widthOfTextAtSize(glyph, glyphSize);
+            const glyphHeight = dingbatsFont.heightAtSize(glyphSize);
+            const pt = mapPoint(
+              item.xRatio - (glyphWidth * 0.5) / visW,
+              item.yRatio + (glyphHeight * 0.35) / visH
+            );
+            outPage.drawText(glyph, {
+              x: pt.x,
+              y: pt.y,
+              size: glyphSize,
+              font: dingbatsFont,
+              color: inkColor,
+              rotate: degrees(rot)
+            });
           } else if ((item.type === 'text' || item.type === 'subpart') && item.text && item.text.trim()) {
             const pdfFontSize = Math.round((item.fontSize || 16) * 0.8);
             const activeFont = (item.bold !== false) ? boldFont : regularFont;
@@ -1281,13 +1363,23 @@
         }
       }
 
+      if (embedState) {
+        const statePayload = {
+          sourceDocsB64: sourceDocs.map(bytes => bytesToBase64(bytes)),
+          pageList,
+          items
+        };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(statePayload))));
+        outDoc.setKeywords(['COPY_EVALUATOR_STATE_V1:' + encoded]);
+      }
+
       return await outDoc.save();
     }
 
     async function printGradedPDF() {
-      if (!originalPdfBytes) return alert('Please open a PDF file first.');
+      if (sourceDocs.length === 0) return alert('Please open a PDF file first.');
       try {
-        const pdfBytes = await buildEvaluatedPdfBytes();
+        const pdfBytes = await buildEvaluatedPdfBytes(false);
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
 
@@ -1311,9 +1403,9 @@
     }
 
     async function downloadGradedPDF() {
-      if (!originalPdfBytes) return alert('Please open a PDF file first.');
+      if (sourceDocs.length === 0) return alert('Please open a PDF file first.');
       try {
-        const pdfBytes = await buildEvaluatedPdfBytes();
+        const pdfBytes = await buildEvaluatedPdfBytes(true);
         const blob = new Blob([pdfBytes], { type: 'application/pdf' });
         const url = URL.createObjectURL(blob);
 
